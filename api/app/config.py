@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     model_cache_dir: str = ""  # where the local reranker keeps its downloaded model
     session_max_age_seconds: int = 60 * 60 * 12
     cookie_secure: bool = False  # set true when served over HTTPS
+    # Open signup (D68): anyone can create an account with a private workspace. Off by default, so
+    # a private install inside a company never opens up by accident.
+    allow_signup: bool = False
+    signups_per_hour: int = 20  # across the whole server, to slow down scripted signups
     storage_backend: str = "local"  # "local" (a folder) or "s3" (any S3-compatible bucket)
     files_dir: str = "/data/files"  # the folder, when storage_backend is local
     s3_bucket: str = "policydiff"

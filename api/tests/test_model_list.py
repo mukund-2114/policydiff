@@ -65,10 +65,10 @@ def cfg():
 
 def test_a_saved_embedding_choice_wins_but_the_vector_size_stays(monkeypatch):
     monkeypatch.setattr(registry, "load_config", cfg)
-    monkeypatch.setattr(runtime, "stored_data", lambda: {})
-    got = registry.effective_config({"embed": {"provider": "openai", "model": "big"}})
+    monkeypatch.setattr(runtime, "stored_data", lambda ws: {})
+    got = registry.effective_config(None, {"embed": {"provider": "openai", "model": "big"}})
     assert (got.embed.model, got.embed.dims) == ("big", 1536)
-    assert registry.effective_config({}).embed.model == "text-embedding-3-small"
+    assert registry.effective_config(None, {}).embed.model == "text-embedding-3-small"
 
 
 def test_the_embedding_pick_only_allows_providers_that_embed():

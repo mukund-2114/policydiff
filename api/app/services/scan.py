@@ -123,7 +123,8 @@ def run_scan(
 ) -> ScanStats:
     # `rewriter` writes the multi-query rewrites. It should be the quick, low-thinking chat: a
     # rewrite is short, and the judge's full reasoning would add seconds to every clause.
-    params = params or get_params()  # read once, so a change mid-scan cannot mix two sets
+    # Read once, so a change mid-scan cannot mix two sets.
+    params = params or get_params(scan.workspace_id)
     stats = ScanStats()
     done_pairs = set(
         db.scalars(

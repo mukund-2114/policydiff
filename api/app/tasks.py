@@ -17,7 +17,16 @@ from app.auth import audit
 from app.config import get_settings
 from app.db.session import get_engine
 from app.jobs import enqueue_chunk, enqueue_embed, enqueue_enrich, queue
-from app.models import Chunk, Document, DocumentVersion, Finding, PairJudgment, Scan
+from app.models import (
+    Chunk,
+    Document,
+    DocumentVersion,
+    Finding,
+    PairJudgment,
+    Scan,
+    Settings,
+    User,
+)
 from app.pipeline import enrich
 from app.pipeline.chunk import FIGURE_PLACEHOLDER, chunk_pages, context_header
 from app.pipeline.embed import MAX_CHARS, embedding_input
@@ -32,6 +41,7 @@ from app.providers.registry import (
     get_reranker,
     get_vision,
 )
+from app.services import bucket_import, runtime
 from app.services.params import get_params
 from app.services.scan import finish, run_scan
 from app.services.versions import plan_supersede
@@ -72,14 +82,15 @@ def chunk_version(version_id: str) -> None:
     Running it again replaces the old chunks, so it is also how a version is re-chunked.
     """
     settings = get_settings()
-    params = get_params()
     with Session(get_engine()) as db:
         version = db.get(DocumentVersion, uuid.UUID(version_id))
         if version is None or not version.parsed_json_path:
             return
+        ws = version.workspace_id  # whose settings and keys this job uses
+        params = get_params(ws)
         with run_stage(db, version, "chunking", "chunking") as stage:
             raw = json.loads(get_storage().get(version.parsed_json_path))
-            embed = get_embedder().embed if params.chunk_strategy == "semantic" else None
+            embed = get_embedder(ws).embed if params.chunk_strategy == "semantic" else None
             drafts, stats = chunk_pages(
                 raw,
                 params.chunk_max_tokens,
@@ -148,7 +159,8 @@ def enrich_version(version_id: str) -> None:
             ).all()
             detail = {"summaries": 0, "figures": 0, "facts": 0, "failed": 0, "tokens": 0}
             if (settings.summarize_media or settings.extract_facts) and chunks:
-                chat, vision = get_chat(), get_vision()
+                ws = version.workspace_id
+                chat, vision = get_chat(ws), get_vision(ws)
                 with tempfile.TemporaryDirectory() as tmp:
                     pdf = Path(tmp) / "doc.pdf"
                     get_storage().download(version.file_path, pdf)
@@ -223,7 +235,7 @@ def embed_version(version_id: str) -> None:
                 select(Chunk).where(Chunk.version_id == version.id).order_by(Chunk.position)
             ).all()
             inputs = [embedding_input(c.context_header, c.text, c.summary) for c in chunks]
-            embedder = get_embedder()
+            embedder = get_embedder(version.workspace_id)
             for chunk, vector in zip(chunks, embedder.embed(inputs), strict=True):
                 chunk.embedding = vector
                 chunk.embedding_model = embedder.model
@@ -261,6 +273,52 @@ def embed_version(version_id: str) -> None:
         db.commit()
 
 
+def _set_sync_status(db: Session, row: Settings, status: dict) -> None:
+    row.data = {**(row.data or {}), "source_status": status}  # a new dict, so JSONB sees the change
+    db.commit()
+
+
+@queue.task(name="sync_bucket")
+def sync_bucket(user_id: str) -> None:
+    """Import new and changed PDFs from the customer's bucket. The status is kept in settings."""
+    with Session(get_engine()) as db:
+        user = db.get(User, uuid.UUID(user_id))
+        row = db.scalars(select(Settings).where(Settings.workspace_id == user.workspace_id)).first()
+        src = bucket_import.load_source(row)
+        if src is None:
+            return
+        started = bucket_import.now_iso()
+        _set_sync_status(db, row, {"state": "running", "started_at": started})
+        try:
+            client = bucket_import.make_client(
+                src, machine_credentials=runtime.is_owner(user.workspace_id)
+            )
+            counts = bucket_import.sync(db, user, client, src)
+        except Exception as exc:  # noqa: BLE001
+            db.rollback()
+            log.exception("bucket sync failed")
+            row = db.scalars(select(Settings).where(Settings.id == row.id)).first()
+            status = {"state": "failed", "started_at": started, "error": str(exc)[:300]}
+            audit(db, user, user.workspace_id, "bucket_sync", state="failed")
+        else:
+            status = {
+                "state": "done",
+                "started_at": started,
+                "finished_at": bucket_import.now_iso(),
+            }
+            status["counts"] = counts
+            audit(
+                db,
+                user,
+                user.workspace_id,
+                "bucket_sync",
+                state="done",
+                **{k: v for k, v in counts.items() if k != "errors"},
+            )
+        row = db.scalars(select(Settings).where(Settings.id == row.id)).first()
+        _set_sync_status(db, row, status)
+
+
 @queue.task(name="scan_version")
 def scan_version(scan_id: str) -> None:
     """Look for conflicts between every clause of one version and the rest of the library."""
@@ -271,8 +329,9 @@ def scan_version(scan_id: str) -> None:
         version = db.get(DocumentVersion, uuid.UUID(scan.scope.removeprefix("version:")))
         scan.status, scan.started_at = "running", datetime.now(UTC)
         db.commit()
-        cfg = effective_config()
-        params = get_params()
+        ws = scan.workspace_id
+        cfg = effective_config(ws)
+        params = get_params(ws)
         snapshot = {  # what this scan ran with, so a finding can be traced to it
             "chat": f"{cfg.chat.provider}/{cfg.chat.model}",
             "rerank": f"{cfg.rerank.provider}/{cfg.rerank.model or 'default'}",
@@ -284,11 +343,11 @@ def scan_version(scan_id: str) -> None:
                 db,
                 scan,
                 version,
-                get_chat(),
-                get_reranker(),
+                get_chat(ws),
+                get_reranker(ws),
                 params,
-                get_embedder(),
-                get_chat(fast=True),
+                get_embedder(ws),
+                get_chat(ws, fast=True),
             )
         except Exception as exc:  # noqa: BLE001
             db.rollback()

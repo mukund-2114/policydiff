@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.providers import registry
 from app.providers.base import Message
+from app.services import runtime
 
 router = APIRouter(tags=["health"])
 
@@ -24,14 +25,16 @@ def health(deep: bool = False, db: Session = Depends(get_db)):
         return result
 
     try:
-        cfg = registry.effective_config()
+        # The page is public, so it checks the server owner's setup, not a signed-in user's.
+        ws = runtime.owner_workspace()
+        cfg = registry.effective_config(ws)
         result["models"] = {
             "chat": f"{cfg.chat.provider}:{cfg.chat.model}",
             "embed": f"{cfg.embed.provider}:{cfg.embed.model}",
             "allow_cloud": cfg.egress.allow_cloud,
         }
-        chat = registry.get_chat()
-        embedder = registry.get_embedder()
+        chat = registry.get_chat(ws, cfg)
+        embedder = registry.get_embedder(ws, cfg)
         result["models"]["keys"] = "present"
         if deep:
             chat.generate([Message("user", "Reply with the word ok.")])

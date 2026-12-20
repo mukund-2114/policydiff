@@ -1,6 +1,7 @@
 """Reads models.yaml and builds the adapters. Enforces the egress rule in code."""
 
 import ipaddress
+import uuid
 from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlparse
@@ -98,10 +99,13 @@ def load_config() -> ModelsConfig:
     return cfg
 
 
-def effective_config(override: dict | None = None) -> ModelsConfig:
-    """models.yaml with the Settings page choices laid on top. `override` tries choices unsaved."""
+def effective_config(ws: uuid.UUID | None, override: dict | None = None) -> ModelsConfig:
+    """models.yaml with one workspace's Settings page choices laid on top.
+
+    `override` tries choices unsaved (then `ws` is not read for choices).
+    """
     cfg = load_config().model_copy(deep=True)
-    data = runtime.stored_data() if override is None else override
+    data = runtime.stored_data(ws) if override is None else override
     for name in ("chat", "vision"):
         if pick := data.get(name):
             current = getattr(cfg, name)
@@ -131,44 +135,49 @@ def effective_config(override: dict | None = None) -> ModelsConfig:
     return cfg
 
 
-def build_chat(part: ChatCfg, fast: bool = False) -> ChatModel:
+# Every getter below takes the workspace id first: it decides whose saved choices and keys are used.
+
+
+def build_chat(part: ChatCfg, ws: uuid.UUID | None, fast: bool = False) -> ChatModel:
     effort = "minimal" if fast else None  # see OpenAIChat: less thinking, quicker first word
     if part.provider == "openai":
-        return OpenAIChat(part.model, runtime.secret("openai"), part.base_url, effort)
+        return OpenAIChat(part.model, runtime.secret("openai", ws), part.base_url, effort)
     if part.provider == "openai_compatible":
         if not part.base_url:
             raise ProviderError("openai_compatible needs a base URL")
-        return OpenAIChat(part.model, runtime.secret("openai"), part.base_url)
+        return OpenAIChat(part.model, runtime.secret("openai", ws), part.base_url)
     if part.provider == "anthropic":
-        return AnthropicChat(part.model, runtime.secret("anthropic"))
+        return AnthropicChat(part.model, runtime.secret("anthropic", ws))
     if part.provider == "bedrock":
         return BedrockChat(part.model, get_settings().aws_region)
     return OllamaChat(part.model, part.base_url or "http://ollama:11434")
 
 
-def get_chat(cfg: ModelsConfig | None = None, fast: bool = False) -> ChatModel:
+def get_chat(
+    ws: uuid.UUID | None, cfg: ModelsConfig | None = None, fast: bool = False
+) -> ChatModel:
     """`fast` is for conversation: the same model, asked to think less before it answers."""
-    return build_chat((cfg or effective_config()).chat, fast)
+    return build_chat((cfg or effective_config(ws)).chat, ws, fast)
 
 
-def get_vision(cfg: ModelsConfig | None = None) -> ChatModel:
+def get_vision(ws: uuid.UUID | None, cfg: ModelsConfig | None = None) -> ChatModel:
     """The model that reads figures. `vision:` if set, otherwise the chat model."""
-    cfg = cfg or effective_config()
-    return build_chat(cfg.vision or cfg.chat)
+    cfg = cfg or effective_config(ws)
+    return build_chat(cfg.vision or cfg.chat, ws)
 
 
-def get_embedder(cfg: ModelsConfig | None = None) -> Embedder:
-    e = (cfg or effective_config()).embed  # chosen on the Settings page, else models.yaml (D56)
+def get_embedder(ws: uuid.UUID | None, cfg: ModelsConfig | None = None) -> Embedder:
+    e = (cfg or effective_config(ws)).embed  # chosen on the Settings page, else models.yaml (D56)
     if e.provider in ("openai", "openai_compatible"):
-        return OpenAIEmbedder(e.model, e.dims, runtime.secret("openai"), e.base_url)
+        return OpenAIEmbedder(e.model, e.dims, runtime.secret("openai", ws), e.base_url)
     return OllamaEmbedder(e.model, e.dims, e.base_url or "http://ollama:11434")
 
 
-def get_reranker(cfg: ModelsConfig | None = None) -> Reranker:
-    cfg, s = cfg or effective_config(), get_settings()
+def get_reranker(ws: uuid.UUID | None, cfg: ModelsConfig | None = None) -> Reranker:
+    cfg, s = cfg or effective_config(ws), get_settings()
     r = cfg.rerank
     if r.provider == "local":
         return LocalReranker(r.model or DEFAULT_LOCAL_RERANKER, s.model_cache_dir or None)
     if r.provider == "cohere":
-        return CohereReranker(r.model or "rerank-v3.5", runtime.secret("cohere"))
-    return LLMReranker(get_chat(cfg))
+        return CohereReranker(r.model or "rerank-v3.5", runtime.secret("cohere", ws))
+    return LLMReranker(get_chat(ws, cfg))

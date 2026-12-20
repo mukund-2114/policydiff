@@ -42,12 +42,12 @@ def test_funnel_arguments_follow_the_values():
 
 
 def test_nothing_saved_gives_the_defaults():
-    assert params.get_params({}) == params.PipelineParams()
-    assert params.get_params({"pipeline": None}) == params.PipelineParams()
+    assert params.get_params(None, {}) == params.PipelineParams()
+    assert params.get_params(None, {"pipeline": None}) == params.PipelineParams()
 
 
 def test_saved_values_are_used():
-    got = params.get_params({"pipeline": {"rrf_k": 40, "mmr_lambda": 0.6}})
+    got = params.get_params(None, {"pipeline": {"rrf_k": 40, "mmr_lambda": 0.6}})
     assert (got.rrf_k, got.mmr_lambda) == (40, 0.6)
     assert got.vector_results == 25  # untouched ones keep their default
 
@@ -63,7 +63,7 @@ def test_a_bad_stored_value_falls_back_to_its_default_and_keeps_the_good_ones():
             "vector_results": 50,  # fine
         }
     }
-    got = params.get_params(stored)
+    got = params.get_params(None, stored)
     default = params.PipelineParams()
     assert got.rrf_k == default.rrf_k
     assert got.fused_keep == default.fused_keep
@@ -73,7 +73,7 @@ def test_a_bad_stored_value_falls_back_to_its_default_and_keeps_the_good_ones():
 
 
 def test_a_stored_value_that_is_not_a_dict_is_ignored():
-    assert params.get_params({"pipeline": [1, 2]}) == params.PipelineParams()
+    assert params.get_params(None, {"pipeline": [1, 2]}) == params.PipelineParams()
 
 
 def test_saving_a_bad_value_is_refused_with_a_reason():
@@ -107,7 +107,9 @@ def test_a_choice_must_be_one_of_the_listed_options():
     with pytest.raises(ValueError, match="must be one of: structure, semantic"):
         params.clean({"chunk_strategy": "magic"}, strict=True)
     # read side: a stored bad choice falls back to the default
-    assert params.get_params({"pipeline": {"chunk_strategy": 7}}).chunk_strategy == "structure"
+    assert (
+        params.get_params(None, {"pipeline": {"chunk_strategy": 7}}).chunk_strategy == "structure"
+    )
 
 
 def test_the_chunking_numbers_are_on_the_page_with_a_note_on_when_they_apply():

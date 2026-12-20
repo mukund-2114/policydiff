@@ -11,6 +11,7 @@ can never stop a scan. Writing is strict, so the page tells the admin what is wr
 """
 
 # ruff: noqa: E501  (the descriptions are sentences for admins, not code)
+import uuid
 from dataclasses import dataclass
 
 from app.services import runtime
@@ -275,9 +276,9 @@ def clean(raw: dict, strict: bool = False) -> dict:
     return out
 
 
-def get_params(data: dict | None = None) -> PipelineParams:
-    """The values in use now. Pass `data` to try unsaved values, as the Preview button does."""
-    data = runtime.stored_data() if data is None else data
+def get_params(ws: uuid.UUID | None, data: dict | None = None) -> PipelineParams:
+    """One workspace's values in use now. Pass `data` to try unsaved values, as Preview does."""
+    data = runtime.stored_data(ws) if data is None else data
     stored = data.get("pipeline")
     return PipelineParams(**clean(stored if isinstance(stored, dict) else {}))
 

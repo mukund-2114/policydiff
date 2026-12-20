@@ -60,17 +60,19 @@ def setup(monkeypatch):
         egress=EgressCfg(allow_cloud=True),
     )
     monkeypatch.setattr(registry, "load_config", lambda: cfg)
-    monkeypatch.setattr(runtime, "_row", lambda: None)
+    monkeypatch.setattr(runtime, "_row", lambda ws: None)
     monkeypatch.setattr(get_settings(), "openai_api_key", "sk-test")
     probed = []
 
-    def build(c=None):
+    def build(ws, c=None):
         probed.append(c.embed.model if c else None)
         return Embedder(c, vector_size=build.size)
 
     build.size = 1536
     monkeypatch.setattr(registry, "get_embedder", build)
     user = SimpleNamespace(id=uuid.uuid4(), workspace_id=uuid.uuid4())
+    # This user owns the server, so the .env key above counts for them.
+    monkeypatch.setattr(runtime, "owner_workspace", lambda: user.workspace_id)
     return Row(), user, probed, build
 
 
@@ -89,7 +91,7 @@ def test_the_embedding_probe_tests_the_new_model_not_the_saved_one(setup):
 def test_a_model_that_cannot_be_reached_is_refused_and_nothing_is_saved(setup, monkeypatch):
     row, user, _, _ = setup
 
-    def down(c=None):
+    def down(ws, c=None):
         raise RuntimeError("no route to host")
 
     monkeypatch.setattr(registry, "get_embedder", down)

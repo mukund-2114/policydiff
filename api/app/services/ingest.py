@@ -34,8 +34,13 @@ def register_upload(
     version_label: str,
     effective_from: date | None = None,
     owner_team: str | None = None,
+    source_uri: str | None = None,
+    source_etag: str | None = None,
 ) -> tuple[DocumentVersion, bool]:
-    """Returns (version, created). created is False when the same file was uploaded before."""
+    """Returns (version, created). created is False when the same file was uploaded before.
+
+    source_uri and source_etag are given only by the bucket import (services/bucket_import.py).
+    """
     if not data.startswith(b"%PDF"):
         raise UploadError("The file is not a PDF.")
     if len(data) > get_settings().max_upload_mb * 1024 * 1024:
@@ -99,6 +104,8 @@ def register_upload(
         effective_from=effective_from,
         status="queued",
         sha256=sha,
+        source_uri=source_uri,
+        source_etag=source_etag,
     )
     db.add(version)
     db.flush()  # gives the version its id, which names the file on disk
@@ -110,7 +117,16 @@ def register_upload(
         log.exception("could not store the upload")
         raise UploadError(f"Could not store the file: {exc}") from exc
     version.file_path = key
-    audit(db, user, ws, "document_upload", version_id=str(version.id), title=title, sha256=sha)
+    audit(
+        db,
+        user,
+        ws,
+        "document_upload",
+        version_id=str(version.id),
+        title=title,
+        sha256=sha,
+        **({"source": source_uri} if source_uri else {}),
+    )
     db.commit()  # the version must be saved before the job is queued, or the worker may not find it
 
     _queue(db, version)

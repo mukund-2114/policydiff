@@ -16,6 +16,8 @@ from app.retrieval.search import _scope
 from app.routers.settings import SettingsIn, _needed_keys
 from app.services import runtime, secrets
 
+WS = None  # the workspace; runtime.stored_data is replaced in these tests
+
 
 def base_cfg(allow_cloud=True):
     return ModelsConfig(
@@ -27,7 +29,7 @@ def base_cfg(allow_cloud=True):
 
 def use(monkeypatch, cfg, stored):
     monkeypatch.setattr(registry, "load_config", lambda: cfg)
-    monkeypatch.setattr(runtime, "stored_data", lambda: stored)
+    monkeypatch.setattr(runtime, "stored_data", lambda ws: stored)
 
 
 def test_a_key_is_not_stored_in_the_clear():
@@ -44,26 +46,26 @@ def test_a_key_stored_under_another_secret_cannot_be_read(monkeypatch):
 
 def test_the_saved_choice_wins_over_models_yaml(monkeypatch):
     use(monkeypatch, base_cfg(), {"chat": {"provider": "anthropic", "model": "claude-x"}})
-    cfg = registry.effective_config()
+    cfg = registry.effective_config(WS)
     assert (cfg.chat.provider, cfg.chat.model) == ("anthropic", "claude-x")
 
 
 def test_with_nothing_saved_models_yaml_is_used(monkeypatch):
     use(monkeypatch, base_cfg(), {})
-    assert registry.effective_config().chat.model == "m1"
+    assert registry.effective_config(WS).chat.model == "m1"
 
 
 def test_a_choice_that_breaks_the_egress_rule_is_refused(monkeypatch):
     use(monkeypatch, base_cfg(allow_cloud=False), {})
     with pytest.raises(ProviderError):
-        registry.effective_config({"rerank": {"provider": "cohere"}})
+        registry.effective_config(WS, {"rerank": {"provider": "cohere"}})
 
 
 def test_unsaved_choices_are_tried_without_touching_the_saved_ones(monkeypatch):
     use(monkeypatch, base_cfg(), {"chat": {"provider": "openai", "model": "saved"}})
-    tried = registry.effective_config({"chat": {"provider": "openai", "model": "tried"}})
+    tried = registry.effective_config(WS, {"chat": {"provider": "openai", "model": "tried"}})
     assert tried.chat.model == "tried"
-    assert registry.effective_config().chat.model == "saved"
+    assert registry.effective_config(WS).chat.model == "saved"
 
 
 def test_a_key_is_needed_only_for_the_providers_chosen():
