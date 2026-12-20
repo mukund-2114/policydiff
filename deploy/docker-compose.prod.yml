@@ -3,7 +3,8 @@ name: policydiff
 # The production version of docker-compose.yml. Differences, and why:
 #   - It pulls the images that release.yml published instead of building them on the server.
 #   - The api is not published on the host at all; only the web container is, on 127.0.0.1.
-#   - The demo-policies mount is gone (the Samples page is then empty).
+#   - The demo policies are an optional folder, ./samples (see DEPLOY.md). Without it the Sample
+#     policies and Answer key pages are hidden.
 #   - COOKIE_SECURE defaults to true, because production is served over HTTPS.
 #   - Two optional ways to get HTTPS, pick one (see DEPLOY.md):
 #       profile "caddy":  a Caddy container gets a certificate for DOMAIN and serves ports 80 and 443.
@@ -23,6 +24,7 @@ x-api-env: &api-env
   COHERE_API_KEY: ${COHERE_API_KEY:-}
   AWS_REGION: ${AWS_REGION:-}
   COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  ALLOW_SIGNUP: ${ALLOW_SIGNUP:-false}
   MODEL_CACHE_DIR: /data/models
   HF_HOME: /tmp/hf
   EMBED_DIMS: ${EMBED_DIMS:-1536}
@@ -60,6 +62,8 @@ services:
       - ./models.yaml:/config/models.yaml:ro
       - files:/data/files
       - models:/data/models
+      # The Northwind demo corpus, read-only. An empty or missing folder just hides the sample pages.
+      - ./samples:/samples:ro
     depends_on:
       db:
         condition: service_healthy
