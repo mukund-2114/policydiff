@@ -27,10 +27,18 @@ export function PdfClause({ side }: { side: FindingSide }) {
   return (
     <div ref={box} className="w-full overflow-hidden rounded-ctl border border-border">
       {width > 0 && (
-        <Document file={api.fileUrl(side.version_id)} loading={<p className="p-3 text-muted">Loading the PDF...</p>} error={<p className="p-3 text-danger">The PDF could not be shown.</p>}>
+        // suspense={false}: react-pdf 11 otherwise throws a load error up to the page's error
+        // boundary, so one broken PDF would blank the whole Findings page instead of this box.
+        <Document
+          file={api.fileUrl(side.version_id)}
+          suspense={false}
+          loading={<p className="p-3 text-muted">Loading the PDF</p>}
+          error={<p className="p-3 text-danger">The PDF could not be shown.</p>}
+        >
           <div className="relative">
             <Page
               pageNumber={page}
+              suspense={false}
               width={width}
               renderTextLayer={false}
               renderAnnotationLayer={false}

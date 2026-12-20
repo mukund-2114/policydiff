@@ -223,7 +223,7 @@ export function Findings() {
         id="findings"
         purpose="A scan lists every pair of clauses that may contradict each other. You decide which are real."
         steps={[
-          "Pick a finding on the left. Both quotes show on the right.",
+          "Pick a finding to see both quotes side by side.",
           "Confirm it if the policies really disagree, dismiss it if not.",
           "Export the confirmed ones as a CSV for the policy owners.",
         ]}

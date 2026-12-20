@@ -100,6 +100,9 @@ function UploadForm({ collections, onDone }: { collections: string[]; onDone: ()
   );
 }
 
+// Table cells that only show from the sm breakpoint up.
+const wide = "hidden sm:table-cell";
+
 export function Documents({ user }: { user: User }) {
   const [showUpload, setShowUpload] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -203,10 +206,11 @@ export function Documents({ user }: { user: User }) {
             <tr>
               <th className={`${th} w-10`} />
               <th className={th}>Title</th>
-              <th className={th}>Collection</th>
-              <th className={th}>Version</th>
-              <th className={th}>Effective</th>
-              <th className={th}>Pages</th>
+              {/* On a phone these four columns fold into one line under the title. */}
+              <th className={`${th} ${wide}`}>Collection</th>
+              <th className={`${th} ${wide}`}>Version</th>
+              <th className={`${th} ${wide}`}>Effective</th>
+              <th className={`${th} ${wide}`}>Pages</th>
               <th className={th}>Status</th>
               {user.role === "admin" && <th className={th}></th>}
             </tr>
@@ -227,15 +231,19 @@ export function Documents({ user }: { user: User }) {
                   <a className="font-medium text-text hover:text-accent hover:underline" href={`#/documents/${d.id}`}>
                     {d.title}
                   </a>
+                  <p className="text-xs text-muted sm:hidden">
+                    {d.collection} · v{d.version_label}
+                    {d.effective_from ? ` · ${d.effective_from}` : ""}
+                  </p>
                 </td>
-                <td className={td}>
+                <td className={`${td} ${wide}`}>
                   <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs text-muted ring-1 ring-border">
                     {d.collection}
                   </span>
                 </td>
-                <td className={`${td} font-mono tabular`}>{d.version_label}</td>
-                <td className={`${td} font-mono tabular text-muted`}>{d.effective_from ?? ""}</td>
-                <td className={`${td} font-mono tabular text-muted`}>{d.pages ?? ""}</td>
+                <td className={`${td} ${wide} font-mono tabular`}>{d.version_label}</td>
+                <td className={`${td} ${wide} font-mono tabular text-muted`}>{d.effective_from ?? ""}</td>
+                <td className={`${td} ${wide} font-mono tabular text-muted`}>{d.pages ?? ""}</td>
                 <td className={`${td} ${d.status === "failed" ? "text-danger" : d.status === "superseded" ? "text-muted" : ""}`}>
                   <StatusDot status={d.status}>
                     {d.status}

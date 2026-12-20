@@ -57,7 +57,8 @@ export function Card({
               <Icon name={icon} size={16} />
             </span>
           )}
-          <div className="min-w-0 flex-1">
+          {/* basis-56 makes the buttons drop below the title on a phone instead of squeezing it. */}
+          <div className="min-w-0 flex-1 basis-56">
             <h2 className="font-semibold">{title}</h2>
             {description && <p className="text-xs text-muted">{description}</p>}
           </div>
@@ -96,6 +97,7 @@ export function EmptyState({
 // green ready, grey retired.
 const STATUS: Record<string, string> = {
   ready: "bg-ok",
+  done: "bg-ok",
   failed: "bg-danger",
   superseded: "bg-subtle",
 };
@@ -130,4 +132,10 @@ export function StatTile({
       {hint && <p className="mt-0.5 text-xs text-subtle">{hint}</p>}
     </div>
   );
+}
+
+// A grey placeholder in the shape of content that is still loading, so the page keeps its layout
+// instead of jumping when the data arrives (the design skill asks for these instead of spinners).
+export function Skeleton({ className = "h-24" }: { className?: string }) {
+  return <div className={`animate-pulse rounded-card bg-surface-2 ${className}`} aria-hidden="true" />;
 }

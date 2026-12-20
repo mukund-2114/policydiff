@@ -35,6 +35,7 @@ import {
   StackIcon,
   UploadSimpleIcon,
   UserIcon,
+  WarningCircleIcon,
   WarningIcon,
   XIcon,
   type Icon as PhosphorIcon,
@@ -82,6 +83,7 @@ const ICONS = {
   down: ArrowDownIcon,
   coins: CoinsIcon,
   info: InfoIcon,
+  warning: WarningCircleIcon,
 } satisfies Record<string, PhosphorIcon>;
 
 export type IconName = keyof typeof ICONS;
