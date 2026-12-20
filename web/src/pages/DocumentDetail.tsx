@@ -304,19 +304,21 @@ export function DocumentDetail({ id, user }: { id: string; user: User }) {
     `h-9 whitespace-nowrap px-3 font-medium ${tab === t ? "border-b-2 border-accent text-text" : "text-muted hover:text-text"}`;
 
   return (
-    <div className="px-4 py-4">
-      <div className="mb-3 flex flex-wrap items-baseline gap-x-4">
-        <a className="text-accent hover:underline" href="#/documents">
-          Documents
+    <div className="px-4 py-6 sm:px-6">
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border pb-4">
+        <div className="mr-auto min-w-0">
+        <a className="text-xs font-medium text-muted hover:text-accent" href="#/documents">
+          Documents /
         </a>
-        <h1 className="text-lg font-semibold">{d.title}</h1>
-        <span className="font-mono text-muted">
+        <h1 className="heading-6">{d.title}</h1>
+        <span className="font-mono text-xs text-muted">
           {d.collection} | v{d.version_label}
           {d.effective_from ? ` | effective ${d.effective_from}` : ""}
           {d.status === "superseded" ? ` | superseded${d.effective_to ? ` on ${d.effective_to}` : ""}` : ""}
           {d.owner_team ? ` | ${d.owner_team}` : ""}
         </span>
-        <button className={`${button} ml-auto`} onClick={togglePdf} aria-pressed={!showPdf}>
+        </div>
+        <button className={button} onClick={togglePdf} aria-pressed={!showPdf}>
           {showPdf ? "Hide PDF" : "Show PDF"}
         </button>
         <a className={button} href={`#/compare?a=${d.id}`}>

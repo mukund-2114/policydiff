@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "../components/Icon";
 import { askStream, type AskEvent, type AskFinding, type AskPassage } from "../api";
-import { button, field, panel } from "../ui";
+import { button, field, fieldBase, panel } from "../ui";
 
 // A chat over the policy library. Each message is answered from the passages the search finds, and
 // the answer appears as it is written. Citations like [1] point at the passages listed under the
@@ -102,7 +103,7 @@ function Findings({ items }: { items: AskFinding[] }) {
       </p>
       <ul className="divide-y divide-border">
         {items.map((f) => (
-          <li key={f.id} className="py-1.5">
+          <li key={f.id} className="py-2">
             <span className="font-medium">{TYPE[f.type] ?? f.type}</span>
             <span className="ml-2 text-muted">
               {f.between}, {f.status}, {(f.confidence * 100).toFixed(0)}%
@@ -187,12 +188,18 @@ export function Ask() {
 
   return (
     <div className="mx-auto flex h-screen max-w-3xl flex-col px-4">
-      <div className="flex flex-wrap items-center gap-3 py-4">
-        <h1 className="mr-auto text-lg font-semibold">Ask</h1>
-        <label className="flex items-center gap-2 whitespace-nowrap text-muted">
+      <div className="flex flex-wrap items-center gap-3 border-b border-border py-6">
+        <div className="mr-auto">
+          <h1 className="heading-6">Ask</h1>
+          <p className="text-muted">Questions answered from your policies, with sources.</p>
+        </div>
+        <label
+          className="flex items-center gap-2 whitespace-nowrap text-muted"
+          title="Search only the versions in effect on this date. A version with no effective date counts as always in effect."
+        >
           As of
           <input
-            className={`${field} w-40`}
+            className={`${fieldBase} w-40`}
             type="date"
             value={asOf}
             onChange={(e) => setAsOf(e.target.value)}
@@ -206,15 +213,17 @@ export function Ask() {
 
       <div className="flex-1 space-y-4 overflow-y-auto pb-4" aria-live="polite">
         {messages.length === 0 && (
-          <div className="space-y-3 pt-8">
-            <p className="text-muted">
-              Ask about your policies. Answers come from the documents in the library and cite where they found
-              each statement. Follow-up questions work. With a date, the search covers the versions in effect that day;
-              a version with no effective date counts as always in effect.
+          <div className="flex flex-col items-center pt-16 text-center">
+            <span className="mb-3 inline-flex size-11 items-center justify-center rounded-full bg-tone-sky-soft text-tone-sky">
+              <Icon name="ask" size={20} />
+            </span>
+            <p className="text-base font-medium">Ask about your policies</p>
+            <p className="mt-1 text-muted">
+              Every answer cites the clause it comes from. Follow-up questions work.
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="mt-6 flex flex-wrap justify-center gap-2">
               {EXAMPLES.map((q) => (
-                <button key={q} className={button} onClick={() => send(q)}>
+                <button key={q} className={`${button} rounded-full`} onClick={() => send(q)}>
                   {q}
                 </button>
               ))}
@@ -236,7 +245,7 @@ export function Ask() {
       >
         <textarea
           ref={box}
-          className={`${field} h-auto min-h-9 resize-none py-1.5`}
+          className={`${field} h-auto min-h-9 resize-none py-2`}
           rows={1}
           placeholder="Ask a question. Enter sends, Shift+Enter adds a line."
           value={input}

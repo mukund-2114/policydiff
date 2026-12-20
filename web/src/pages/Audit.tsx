@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
-import { button, field, panel, td, th } from "../ui";
+import { button, field, fieldBase, page as pageLayout, panel, td, th } from "../ui";
+import { PageHeader } from "../components/Page";
 
 // The audit log, newest first. It records who did what: sign in, upload, scan, decisions on
 // findings, settings changes and questions asked. Details hold names, ids and counts only, never
@@ -33,11 +34,11 @@ export function Audit() {
   const csv = `/api/audit.csv${action ? `?action=${encodeURIComponent(action)}` : ""}`;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 px-4 py-6">
-      <h1 className="text-lg font-semibold">Audit log</h1>
+    <div className={pageLayout}>
+      <PageHeader title="Audit log" description="Every sign in, upload, scan and decision in this workspace." />
       <div className="flex flex-wrap items-center gap-3">
         <select
-          className={`${field} w-56`}
+          className={`${fieldBase} w-56`}
           value={action}
           aria-label="Action"
           onChange={(e) => (setAction(e.target.value), setPage(0))}

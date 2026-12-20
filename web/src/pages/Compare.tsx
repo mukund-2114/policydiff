@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import { compareHref, go, useRoute } from "../router";
+import { PageGuide } from "../components/PageGuide";
 import { button, field, versionName } from "../ui";
 
 export function Compare() {
@@ -35,6 +36,19 @@ export function Compare() {
 
   return (
     <div className="flex min-h-[32rem] md:h-screen flex-col gap-3 px-4 py-4">
+      <div>
+        <h1 className="heading-6">Compare</h1>
+        <p className="text-muted">Read two policies side by side.</p>
+      </div>
+      <PageGuide
+        id="compare"
+        purpose="Useful when a finding points at two policies and you want the full context."
+        steps={[
+          "Choose a document on the left and one on the right.",
+          "Both PDFs open next to each other and scroll on their own.",
+          "Press Swap to change sides.",
+        ]}
+      />
       <div className="flex flex-wrap items-center gap-3">
         {picker("Left", a, (v) => go(compareHref(v, b)))}
         <button className={button} onClick={() => go(compareHref(b, a))}>

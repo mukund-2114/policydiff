@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type AnswerItem, type AnswerSide } from "../api";
-import { field, panel, td, th } from "../ui";
+import { field, page, panel, td, th } from "../ui";
+import { PageHeader } from "../components/Page";
 
 const KIND_LABEL = { clause: "Text", table: "Table", figure: "Figure" } as const;
 
@@ -53,14 +54,11 @@ export function AnswerKey() {
     `h-9 whitespace-nowrap px-3 font-medium ${tab === t ? "border-b-2 border-accent text-text" : "text-muted hover:text-text"}`;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 px-4 py-6">
-      <div>
-        <h1 className="text-lg font-semibold">Sample answer key</h1>
-        <p className="text-muted">
-          The Northwind Air policies hold 25 planted conflicts and 25 near misses that look alike but agree. Use this
-          list to check what the scanner should find. Compare opens both policies with the planted sentences marked.
-        </p>
-      </div>
+    <div className={page}>
+      <PageHeader
+        title="Answer key"
+        description="25 planted conflicts and 25 near misses in the Northwind policies."
+      />
       <div className="flex items-center gap-3 border-b border-border">
         <button className={tabClass("conflicts")} onClick={() => setTab("conflicts")}>
           Conflicts ({key.data.conflicts.length})

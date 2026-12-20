@@ -1,47 +1,20 @@
-import type { ReactNode } from "react";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { useEffect, useState } from "react";
+import { EASE } from "./Motion";
 import type { User } from "../api";
-import { button } from "../ui";
+import { ghost } from "../ui";
+import { Icon, type IconName } from "./Icon";
 
-// The app frame: a sidebar on wide screens, a compact bar on narrow ones.
-// Links are grouped so the daily work (Workspace) is separate from reference material.
+// The app frame. Wide screens: a fixed sidebar with the workspace at the top, links in groups
+// (daily work, reference, system) and the signed-in person at the bottom. Phones: a top bar with a
+// menu button that slides the same sidebar in over the page.
 
-type Item = { key: string; label: string; icon: ReactNode };
-
-function Icon({ d }: { d: string }) {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d={d} />
-    </svg>
-  );
-}
-
-const icons = {
-  documents: <Icon d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6" />,
-  compare: <Icon d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3M12 2v20" />,
-  samples: <Icon d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14l-4-3H6a2 2 0 0 1-2-2zM8 8h8M8 12h5" />,
-  key: <Icon d="M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />,
-  findings: <Icon d="M12 3l9 16H3zM12 10v4M12 17h.01" />,
-  search: <Icon d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3" />,
-  ask: <Icon d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5M12 16.5h.01" />,
-  settings: <Icon d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />,
-  audit: <Icon d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M9 5h6M9 12h6M9 16h4" />,
-  status: <Icon d="M22 12h-4l-3 9L9 3l-3 9H2" />,
-};
+type Item = { key: string; label: string; icon: IconName };
 
 export function BrandMark({ size = 28 }: { size?: number }) {
   return (
     <span
-      className="inline-flex items-center justify-center rounded-ctl bg-accent font-semibold text-accent-text"
+      className="inline-flex shrink-0 items-center justify-center rounded-ctl bg-accent font-semibold tracking-tight text-accent-text"
       style={{ width: size, height: size, fontSize: size * 0.4 }}
       aria-hidden="true"
     >
@@ -50,88 +23,198 @@ export function BrandMark({ size = 28 }: { size?: number }) {
   );
 }
 
+function initials(text: string) {
+  const words = text.replace(/@.*/, "").split(/[\s._-]+/).filter(Boolean);
+  return ((words[0]?.[0] ?? "") + (words[1]?.[0] ?? "")).toUpperCase() || "?";
+}
+
 function Group({ title, items, page }: { title: string; items: Item[]; page: string }) {
   if (items.length === 0) return null;
   return (
-    <div className="space-y-1">
-      <p className="px-3 text-xs font-medium uppercase tracking-wide text-muted">{title}</p>
-      {items.map((i) => {
-        const active = page === i.key || (i.key === "samples" && page === "sample-compare");
-        return (
-          <a
-            key={i.key}
-            href={`#/${i.key}`}
-            aria-current={active ? "page" : undefined}
-            className={`flex h-9 items-center gap-2.5 rounded-ctl px-3 ${
-              active
-                ? "bg-accent-soft font-medium text-accent"
-                : "text-muted hover:bg-bg hover:text-text"
-            }`}
-          >
-            {i.icon}
-            {i.label}
-          </a>
-        );
-      })}
+    <div>
+      <p className="mb-1 px-3 text-xs font-medium uppercase tracking-wider text-subtle">{title}</p>
+      <ul className="space-y-0.5">
+        {items.map((i) => {
+          const active = page === i.key || (i.key === "samples" && page === "sample-compare");
+          return (
+            <li key={i.key}>
+              <a
+                href={`#/${i.key}`}
+                aria-current={active ? "page" : undefined}
+                className={`relative flex h-8 items-center gap-2 rounded-ctl px-3 transition-colors duration-200 ${
+                  active ? "font-medium text-text" : "text-muted hover:bg-surface-2 hover:text-text"
+                }`}
+              >
+                {/* One highlight shared by all links: Motion slides it to the current one. */}
+                {active && (
+                  <motion.span
+                    layoutId="nav-active"
+                    className="absolute inset-0 rounded-ctl bg-surface shadow-xs ring-1 ring-border"
+                    transition={{ duration: 0.5, ease: EASE }}
+                  />
+                )}
+                <span className={`relative transition-colors duration-200 ${active ? "text-accent" : "text-subtle"}`}>
+                  <Icon name={i.icon} />
+                </span>
+                <span className="relative">{i.label}</span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
 
-export function Nav({
+function Sidebar({
   productName,
   user,
   page,
   showSamples,
   onSignOut,
+  onClose,
 }: {
   productName: string;
   user: User;
   page: string;
   showSamples: boolean;
   onSignOut: () => void;
+  onClose?: () => void;
 }) {
   const workspace: Item[] = [
-    { key: "documents", label: "Documents", icon: icons.documents },
-    { key: "findings", label: "Findings", icon: icons.findings },
-    { key: "ask", label: "Ask", icon: icons.ask },
-    { key: "search", label: "Search", icon: icons.search },
-    { key: "compare", label: "Compare", icon: icons.compare },
+    { key: "home", label: "Start here", icon: "home" },
+    { key: "documents", label: "Documents", icon: "documents" },
+    { key: "findings", label: "Findings", icon: "findings" },
+    { key: "ask", label: "Ask", icon: "ask" },
+    { key: "search", label: "Search", icon: "search" },
+    { key: "compare", label: "Compare", icon: "compare" },
   ];
   const reference: Item[] = showSamples
     ? [
-        { key: "samples", label: "Sample policies", icon: icons.samples },
-        { key: "answer-key", label: "Answer key", icon: icons.key },
+        { key: "samples", label: "Sample policies", icon: "samples" },
+        { key: "answer-key", label: "Answer key", icon: "key" },
       ]
     : [];
   const system: Item[] = [
-    { key: "status", label: "Status", icon: icons.status },
+    { key: "status", label: "Status", icon: "status" },
     ...(user.role === "admin"
       ? [
-          { key: "audit", label: "Audit log", icon: icons.audit },
-          { key: "settings", label: "Settings", icon: icons.settings },
+          { key: "audit", label: "Audit log", icon: "audit" as const },
+          { key: "settings", label: "Settings", icon: "settings" as const },
         ]
       : []),
   ];
 
   return (
-    <aside className="flex flex-col gap-5 border-b border-border bg-surface p-3 md:sticky md:top-0 md:h-screen md:w-56 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r">
-      <a href="#/documents" className="flex items-center gap-2.5 px-1 py-1">
-        <BrandMark />
-        <span className="text-base font-semibold">{productName}</span>
+    <div className="flex h-full flex-col bg-sidebar">
+      <div className="flex items-center gap-2 px-4 pt-4 pb-3">
+        <BrandMark size={28} />
+        <span className="font-semibold">{productName}</span>
+        {onClose && (
+          <button className={`${ghost} ml-auto`} onClick={onClose} aria-label="Close menu">
+            <Icon name="close" />
+          </button>
+        )}
+      </div>
+
+      <a
+        href="#/account"
+        title="Workspace and access"
+        className="mx-3 mb-4 flex items-center gap-2 rounded-ctl border border-border bg-surface px-3 py-2 shadow-xs transition-colors duration-200 hover:border-border-strong"
+      >
+        <span className="inline-flex size-7 items-center justify-center rounded-sm bg-tone-indigo-soft text-tone-indigo">
+          <Icon name="building" size={15} />
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium leading-tight">{user.workspace || "Workspace"}</p>
+          <p className="text-xs capitalize leading-tight text-muted">{user.role}</p>
+        </div>
       </a>
-      <nav className="flex flex-col gap-5" aria-label="Main">
-        <Group title="Workspace" items={workspace} page={page} />
-        <Group title="Reference" items={reference} page={page} />
-        <Group title="System" items={system} page={page} />
-      </nav>
-      <div className="mt-auto space-y-2 border-t border-border pt-3">
-        <p className="truncate px-1 text-muted" title={user.email}>
-          {user.email}
-        </p>
-        <button className={`${button} w-full justify-center`} onClick={onSignOut}>
-          Sign out
+
+      {/* The desktop and phone sidebars each get their own group, so their highlights do not mix. */}
+      <LayoutGroup id={onClose ? "nav-phone" : "nav-desk"}>
+        <nav className="flex-1 space-y-6 overflow-y-auto px-3" aria-label="Main">
+          <Group title="Workspace" items={workspace} page={page} />
+          <Group title="Reference" items={reference} page={page} />
+          <Group title="System" items={system} page={page} />
+        </nav>
+      </LayoutGroup>
+
+      {/* The signed-in person. Clicking the name opens the Account page. */}
+      <div className="flex items-center gap-1 border-t border-border px-2 py-2">
+        <a
+          href="#/account"
+          aria-current={page === "account" ? "page" : undefined}
+          className={`flex min-w-0 flex-1 items-center gap-2 rounded-ctl px-2 py-2 transition-colors duration-200 hover:bg-surface-2 ${
+            page === "account" ? "bg-surface-2" : ""
+          }`}
+        >
+          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-tone-indigo-soft text-xs font-semibold text-tone-indigo">
+            {initials(user.name || user.email)}
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-medium leading-tight">{user.name || user.email}</span>
+            <span className="block truncate text-xs leading-tight text-muted" title={user.email}>
+              {user.email}
+            </span>
+          </span>
+        </a>
+        <button className={ghost} onClick={onSignOut} title="Sign out" aria-label="Sign out">
+          <Icon name="logout" />
         </button>
       </div>
-    </aside>
+    </div>
+  );
+}
+
+export function Nav(props: {
+  productName: string;
+  user: User;
+  page: string;
+  showSamples: boolean;
+  onSignOut: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [props.page]); // close the phone menu after a link is followed
+
+  return (
+    <>
+      <aside className="hidden border-r border-border md:sticky md:top-0 md:block md:h-screen md:w-60 md:shrink-0">
+        <Sidebar {...props} />
+      </aside>
+
+      <div className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-surface px-4 md:hidden">
+        <BrandMark size={26} />
+        <span className="font-semibold">{props.productName}</span>
+        <button className={`${ghost} ml-auto`} onClick={() => setOpen(true)} aria-label="Open menu">
+          <Icon name="menu" size={18} />
+        </button>
+      </div>
+
+      <AnimatePresence>
+        {open && (
+          <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+            <motion.button
+              className="absolute inset-0 bg-black/40"
+              aria-label="Close menu"
+              onClick={() => setOpen(false)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+            />
+            <motion.aside
+              className="absolute inset-y-0 left-0 w-72 max-w-[85%] border-r border-border shadow-md"
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ duration: 0.28, ease: EASE }}
+            >
+              <Sidebar {...props} onClose={() => setOpen(false)} />
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

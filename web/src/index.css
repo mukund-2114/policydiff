@@ -1,55 +1,119 @@
 @import "tailwindcss";
-@import "@fontsource/ibm-plex-sans/400.css";
-@import "@fontsource/ibm-plex-sans/500.css";
-@import "@fontsource/ibm-plex-sans/600.css";
-@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
-/* Flat colours, one accent. Red, amber, grey and green are reserved for finding status. */
+/* Flat colours, no gradients. A cool tinted page, a blue accent for actions and focus, and soft
+   "tone" colours that only mark which section of a page you are in. Red, amber and green are
+   reserved for finding status and warnings, so no tone is red, amber or green. */
 :root {
-  --bg: #f7f8fa;
+  --bg: #f6f7f9;
   --surface: #ffffff;
-  --border: #d5d9e0;
-  --text: #1a1f29;
-  --muted: #5b6472;
-  --accent: #1f4e9c;
+  --surface-2: #f2f4f7;
+  --sidebar: #fbfbfc;
+  --border: #e4e7ec;
+  --border-strong: #d0d5dd;
+  --text: #101828;
+  --muted: #4a5367;
+  --subtle: #6b7488;
+  --accent: #2f54d9;
+  --accent-hover: #2546bd;
   --accent-text: #ffffff;
-  --accent-soft: #e8eef9;
-  --danger: #b42318;
-  --ok: #1a7f4b;
-  --warn: #9a6700;
+  --accent-soft: #eaefff;
+  /* Hairline lift for cards and buttons; real shadows only on menus and dialogs. */
+  --elev-xs: 0 1px 2px rgb(16 24 40 / 0.05);
+  --elev-md: 0 8px 24px -6px rgb(16 24 40 / 0.16), 0 2px 6px rgb(16 24 40 / 0.06);
+  --danger: #c8372d;
+  --ok: #17803f;
+  --warn: #9a5b00;
+
+  --tone-indigo: #4f46e5;
+  --tone-indigo-soft: #ebebfd;
+  --tone-sky: #0369a1;
+  --tone-sky-soft: #e0f0fa;
+  --tone-teal: #0f766e;
+  --tone-teal-soft: #dff5f2;
+  --tone-violet: #7c3aed;
+  --tone-violet-soft: #f1e9fd;
+  --tone-fuchsia: #a21caf;
+  --tone-fuchsia-soft: #fae8fb;
+  --tone-slate: #475569;
+  --tone-slate-soft: #e8ecf2;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #12151b;
-    --surface: #1a1e26;
-    --border: #2f3541;
-    --text: #e8ebf0;
-    --muted: #9aa3b2;
-    --accent: #6a9bea;
-    --accent-text: #0d1117;
-    --accent-soft: #212b3f;
+    --bg: #000000;
+    --surface: #181818;
+    --surface-2: #1f1f1f;
+    --sidebar: #000000;
+    --border: #272727;
+    --border-strong: #313131;
+    --text: #e8ecf3;
+    --muted: #a9b2c3;
+    --subtle: #838da0;
+    --accent: #7d9bff;
+    --accent-hover: #9bb2ff;
+    --accent-text: #0a0f1f;
+    --accent-soft: #1a2442;
+    --elev-xs: 0 1px 2px rgb(0 0 0 / 0.3);
+    --elev-md: 0 8px 24px -6px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.3);
     --danger: #f08277;
     --ok: #4cc38a;
     --warn: #e3b341;
+
+    --tone-indigo: #9aa0ff;
+    --tone-indigo-soft: #23265a;
+    --tone-sky: #6cc0ee;
+    --tone-sky-soft: #12324a;
+    --tone-teal: #5ed3c3;
+    --tone-teal-soft: #11373a;
+    --tone-violet: #b794f6;
+    --tone-violet-soft: #2e2250;
+    --tone-fuchsia: #e879f9;
+    --tone-fuchsia-soft: #3d1a45;
+    --tone-slate: #aab4c6;
+    --tone-slate-soft: #232b3a;
   }
 }
 
 @theme inline {
-  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  /* Every transition decelerates into place (design skill B7); colour fades take 300 ms. */
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-duration: 300ms;
   --color-bg: var(--bg);
   --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-sidebar: var(--sidebar);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-text: var(--text);
   --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
   --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --shadow-xs: var(--elev-xs);
+  --shadow-md: var(--elev-md);
   --color-accent-text: var(--accent-text);
   --color-accent-soft: var(--accent-soft);
   --color-danger: var(--danger);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
-  --radius-ctl: 5px;
+  --color-tone-indigo: var(--tone-indigo);
+  --color-tone-indigo-soft: var(--tone-indigo-soft);
+  --color-tone-sky: var(--tone-sky);
+  --color-tone-sky-soft: var(--tone-sky-soft);
+  --color-tone-teal: var(--tone-teal);
+  --color-tone-teal-soft: var(--tone-teal-soft);
+  --color-tone-violet: var(--tone-violet);
+  --color-tone-violet-soft: var(--tone-violet-soft);
+  --color-tone-fuchsia: var(--tone-fuchsia);
+  --color-tone-fuchsia-soft: var(--tone-fuchsia-soft);
+  --color-tone-slate: var(--tone-slate);
+  --color-tone-slate-soft: var(--tone-slate-soft);
+  --radius-ctl: 6px;
+  --radius-card: 8px;
 }
 
 body {
@@ -57,10 +121,127 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
+  font-size: 14px; /* Body 6: text-sm, 14 / 20 */
+  line-height: 20px;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.011em;
+  text-wrap: balance; /* no single word left alone on a heading's last line */
+}
+p,
+li {
+  text-wrap: pretty;
+}
+
+/* Named text styles from the design skill (B1). Use these instead of loose size and weight pairs.
+   Only the styles the app uses are defined; add the next one from the same table when needed. */
+@utility heading-5 {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+}
+@utility heading-6 {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+@utility title-3 {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+}
+@utility title-4 {
   font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+@utility body-4 {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+@utility body-6 {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+}
+@utility button-sm {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+@utility caption-4 {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+@utility caption-5 {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+}
+
+/* The one gradient in the app (D74): the sign-in heading, on the text only, never a background. */
+.hero-heading {
+  background: linear-gradient(to right, #000000, #666666);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@media (prefers-color-scheme: dark) {
+  .hero-heading {
+    background-image: linear-gradient(to right, #ffffff, #9b9b9b);
+  }
+}
+
+/* Numbers line up in tables and counters. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: var(--accent-soft);
 }
 
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Soft motion. Short and gentle; switched off for people who ask their system for less motion. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.fade-in {
+  animation: fade-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.fade-in-late {
+  animation-delay: 60ms; /* the form follows the title a moment later */
+}
+.slide {
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.grow-height {
+  transition: height 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fade-in {
+    animation: none;
+  }
+  .slide,
+  .grow-height {
+    transition: none;
+  }
 }
