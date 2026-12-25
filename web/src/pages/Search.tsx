@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type SearchHit } from "../api";
 import { button, field, page, panel, primary } from "../ui";
-import { PageHeader } from "../components/Page";
+import { EmptyState, PageHeader, Skeleton } from "../components/Page";
 import { PageGuide } from "../components/PageGuide";
 
 // A page for trying the hybrid search by hand. Two ways in:
@@ -46,7 +46,8 @@ export function Search() {
       >
         <input
           className={field}
-          placeholder="For example: deadline to submit expense claims"
+          placeholder="For example: claim deadlines"
+          aria-label="Search for a topic"
           value={input}
           onChange={(e) => setInput(e.target.value)}
         />
@@ -64,15 +65,28 @@ export function Search() {
         </div>
       )}
 
-      {results.isFetching && <p className="text-muted">Searching</p>}
+      {results.isFetching && (
+        <div className="space-y-3" role="status" aria-label="Searching">
+          <Skeleton className="h-28" />
+          <Skeleton className="h-28" />
+        </div>
+      )}
       {results.isError && (
         <p role="alert" className="text-danger">
           {(results.error as Error).message}
         </p>
       )}
-      {results.isSuccess && results.data.length === 0 && <p className="text-muted">No results.</p>}
+      {results.isSuccess && !results.isFetching && results.data.length === 0 && (
+        <div className={panel}>
+          <EmptyState
+            icon="search"
+            title="No matching clauses"
+            description="Try other words, or check that your documents show as ready."
+          />
+        </div>
+      )}
 
-      <ol className="space-y-3">
+      <ol className={`space-y-3 ${results.isFetching ? "hidden" : ""}`}>
         {results.data?.map((h, i) => (
           <li key={h.chunk_id} className={`${panel} space-y-2 p-3 ${h.kept ? "" : "opacity-60"}`}>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

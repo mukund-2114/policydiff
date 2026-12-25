@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../components/Icon";
 import { askStream, type AskEvent, type AskFinding, type AskPassage } from "../api";
 import { button, field, fieldBase, panel } from "../ui";
+import { CONFLICT_TYPE } from "../labels";
 
 // A chat over the policy library. Each message is answered from the passages the search finds, and
 // the answer appears as it is written. Citations like [1] point at the passages listed under the
@@ -21,13 +22,7 @@ type Message = {
   streaming?: boolean;
 };
 
-const TYPE = {
-  numeric_mismatch: "Numbers differ",
-  obligation_conflict: "Obligations conflict",
-  scope_overlap: "Scope overlap",
-  definition_mismatch: "Definitions differ",
-  outdated_reference: "Outdated reference",
-} as Record<string, string>;
+const TYPE = CONFLICT_TYPE;
 
 const EXAMPLES = [
   "How long do I have to submit an expense claim?",
@@ -197,13 +192,13 @@ export function Ask() {
           className="flex items-center gap-2 whitespace-nowrap text-muted"
           title="Search only the versions in effect on this date. A version with no effective date counts as always in effect."
         >
-          As of
+          In effect on
           <input
             className={`${fieldBase} w-40`}
             type="date"
             value={asOf}
             onChange={(e) => setAsOf(e.target.value)}
-            aria-label="As of date"
+            aria-label="Policies in effect on"
           />
         </label>
         <button className={button} disabled={busy || messages.length === 0} onClick={() => setMessages([])}>
@@ -247,7 +242,8 @@ export function Ask() {
           ref={box}
           className={`${field} h-auto min-h-9 resize-none py-2`}
           rows={1}
-          placeholder="Ask a question. Enter sends, Shift+Enter adds a line."
+          placeholder="Ask a question"
+          title="Enter sends, Shift+Enter adds a line"
           value={input}
           disabled={busy}
           onChange={(e) => setInput(e.target.value)}

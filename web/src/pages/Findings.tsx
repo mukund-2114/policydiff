@@ -10,19 +10,14 @@ import { PageGuide } from "../components/PageGuide";
 import { PdfClause } from "../components/PdfClause";
 import { WhyPair } from "../components/WhyPair";
 import { button, field, fieldBase, page, panel, primary } from "../ui";
+import { CONFLICT_TYPE } from "../labels";
 
 // The review queue. Status tabs and filters on top, the list on the left, the finding you pick on
 // the right. Keys: j and k move, c confirms, d dismisses, r marks resolved, o reopens. They are
 // ignored while you type in a box, so writing a reason does not dismiss anything.
 // Under each quote is the PDF page the clause is on, with the clause marked.
 
-const TYPE = {
-  numeric_mismatch: "Numbers differ",
-  obligation_conflict: "Obligations conflict",
-  scope_overlap: "Scope overlap",
-  definition_mismatch: "Definitions differ",
-  outdated_reference: "Outdated reference",
-} as Record<string, string>;
+const TYPE = CONFLICT_TYPE;
 
 // Findings below this confidence are hidden until you lower it. The eval in evals/judge_eval.py
 // prints precision and recall at each cut-off; DEFAULT_MIN is the one chosen from it.
