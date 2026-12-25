@@ -1,25 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type SearchHit } from "../api";
-import { button, field, panel, primary } from "../ui";
+import { button, field, page, panel, primary } from "../ui";
+import { EmptyState, PageHeader, Skeleton } from "../components/Page";
+import { PageGuide } from "../components/PageGuide";
 
 // A page for trying the hybrid search by hand. Two ways in:
 //   - type any text (the api embeds it), or
 //   - press "Find related" on a result, which does what the scan will do for each clause:
 //     use that clause as the query and leave out its own document version.
-// "Meaning" and "Words" are the place each hit held in the two searches, before they were merged.
-// "Related" is the reranker's score from 0 to 1. Hits marked "sent to judge" are the few that
-// survive the reranker threshold, the cap of 8 and MMR. The others are dimmed so the cut is visible.
+// Each hit shows one plain figure, "% match" (the reranker's score from 0 to 1). The highlighted
+// ones are the few that survive the reranker threshold, the cap of 8 and MMR, so they would be sent
+// to the conflict check; the others are dimmed. The search ranks and merge score are in the tooltip.
 
 type Mode = { kind: "text"; query: string } | { kind: "related"; hit: SearchHit };
-
-function Rank({ label, rank }: { label: string; rank: number | null }) {
-  return (
-    <span className={rank ? "text-text" : "text-muted"}>
-      {label} {rank ?? "none"}
-    </span>
-  );
-}
 
 export function Search() {
   const [input, setInput] = useState("");
@@ -32,8 +26,17 @@ export function Search() {
   });
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 px-4 py-6">
-      <h1 className="text-lg font-semibold">Search</h1>
+    <div className={`${page} max-w-4xl`}>
+      <PageHeader title="Search" description="Find every clause about a topic, in all your policies." />
+      <PageGuide
+        id="search"
+        purpose="Type a topic in your own words. Matching clauses come back even if they use different words."
+        steps={[
+          "Search for a topic, such as claim deadlines.",
+          "Each result names the policy, section and page.",
+          "Press Find related to see similar clauses in other policies.",
+        ]}
+      />
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -43,7 +46,8 @@ export function Search() {
       >
         <input
           className={field}
-          placeholder="For example: deadline to submit expense claims"
+          placeholder="For example: claim deadlines"
+          aria-label="Search for a topic"
           value={input}
           onChange={(e) => setInput(e.target.value)}
         />
@@ -61,15 +65,28 @@ export function Search() {
         </div>
       )}
 
-      {results.isFetching && <p className="text-muted">Searching</p>}
+      {results.isFetching && (
+        <div className="space-y-3" role="status" aria-label="Searching">
+          <Skeleton className="h-28" />
+          <Skeleton className="h-28" />
+        </div>
+      )}
       {results.isError && (
         <p role="alert" className="text-danger">
           {(results.error as Error).message}
         </p>
       )}
-      {results.isSuccess && results.data.length === 0 && <p className="text-muted">No results.</p>}
+      {results.isSuccess && !results.isFetching && results.data.length === 0 && (
+        <div className={panel}>
+          <EmptyState
+            icon="search"
+            title="No matching clauses"
+            description="Try other words, or check that your documents show as ready."
+          />
+        </div>
+      )}
 
-      <ol className="space-y-3">
+      <ol className={`space-y-3 ${results.isFetching ? "hidden" : ""}`}>
         {results.data?.map((h, i) => (
           <li key={h.chunk_id} className={`${panel} space-y-2 p-3 ${h.kept ? "" : "opacity-60"}`}>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -81,13 +98,13 @@ export function Search() {
                 {h.heading_path}
                 {h.page ? `, page ${h.page}` : ""}
               </span>
-              <span className="ml-auto flex gap-3 text-xs">
-                <Rank label="Meaning" rank={h.vector_rank} />
-                <Rank label="Words" rank={h.keyword_rank} />
-                <span className="text-muted">merge score {h.score.toFixed(4)}</span>
-                <span className={h.kept ? "text-accent" : "text-muted"}>
-                  Related {h.rerank_score.toFixed(2)}
-                  {h.kept ? ", sent to judge" : ""}
+              {/* One plain match figure; the ranking details stay in the tooltip for admins tuning search. */}
+              <span
+                className="ml-auto flex items-center gap-3 text-xs"
+                title={`Meaning rank ${h.vector_rank ?? "none"}, words rank ${h.keyword_rank ?? "none"}, merge score ${h.score.toFixed(4)}${h.kept ? ", sent to the conflict check" : ""}`}
+              >
+                <span className={`rounded-full px-2 py-0.5 font-medium ${h.kept ? "bg-accent-soft text-accent" : "bg-surface-2 text-muted"}`}>
+                  {Math.round(h.rerank_score * 100)}% match
                 </span>
               </span>
             </div>

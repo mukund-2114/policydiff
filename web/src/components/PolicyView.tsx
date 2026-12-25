@@ -25,7 +25,7 @@ export function PolicyView({ markdown, marks }: { markdown: string; marks: Answe
 
   const components: Components = {
     h1: ({ children }) => <h1 className="mb-3 text-xl font-semibold">{children}</h1>,
-    h2: ({ children }) => <h2 className="mb-1 mt-6 text-[15px] font-semibold">{children}</h2>,
+    h2: ({ children }) => <h2 className="mb-1 mt-6 text-sm font-semibold">{children}</h2>,
     h3: ({ children }) => <h3 className="mb-1 mt-4 font-semibold">{children}</h3>,
     p: ({ children }) => <p {...mark(hit(textOf(children)))}>{children}</p>,
     table: ({ children }) => <table className="my-2 border-collapse">{children}</table>,

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Stage, VersionDetail } from "../api";
 import { formatDuration, panel } from "../ui";
+import { Icon } from "./Icon";
 
 type Tab = "chunks" | "parsed";
 
@@ -16,40 +17,45 @@ const STEPS: Step[] = [
   },
   {
     key: "parsing",
-    label: "Parsing",
+    label: "Read pages",
     stage: "parsing",
     tab: "parsed",
     does: "Reads every page and saves what it sees: text blocks with font size and bold, tables, and where the images are.",
   },
   {
     key: "chunking",
-    label: "Chunking",
+    label: "Cut clauses",
     stage: "chunking",
     tab: "chunks",
     does: "Finds the headings, cuts the text into numbered clauses, and turns each table and picture into its own chunk.",
   },
   {
     key: "headers",
-    label: "Context headers",
+    label: "Add context",
     stage: "headers",
     tab: "chunks",
     does: "Writes one line for each chunk (document, version, date, section) that goes in front of the text before it is embedded.",
   },
   {
     key: "enriching",
-    label: "Summaries and facts",
+    label: "Summarize",
     stage: "enriching",
     tab: "chunks",
     does: "Asks the model to describe each table and figure, so they can be searched, and to list the numbers, durations and obligations in each chunk for the judge.",
   },
   {
     key: "embedding",
-    label: "Embedding",
+    label: "Index",
     stage: "embedding",
     tab: "chunks",
     does: "Sends each chunk (context line plus text) to the embedding model for a vector, and builds a keyword index from the same text.",
   },
 ];
+
+// The plain name of a recorded stage, so the log under the Steps tab uses the same words as the steps.
+export function stageLabel(stage: string) {
+  return STEPS.find((s) => s.stage === stage)?.label ?? stage;
+}
 
 type State = "done" | "running" | "failed" | "waiting" | "later";
 
@@ -76,7 +82,7 @@ function Dot({ state, n }: { state: State; n: number }) {
   if (state === "done")
     return (
       <span className={`${base} border-accent bg-accent text-accent-text`} aria-hidden>
-        ✓
+        <Icon name="check" />
       </span>
     );
   if (state === "running")
@@ -88,7 +94,7 @@ function Dot({ state, n }: { state: State; n: number }) {
   if (state === "failed")
     return (
       <span className={`${base} border-danger text-danger`} aria-hidden>
-        !
+        <Icon name="warning" />
       </span>
     );
   return (
@@ -112,14 +118,14 @@ function Detail({
   const tab = step.tab;
   return (
     <div className={`${panel} space-y-2 px-4 py-3`}>
-      <p className="flex items-baseline gap-3">
+      <p className="flex flex-wrap items-baseline gap-x-3">
         <span className="font-medium">{step.label}</span>
         <span className={`font-mono ${state === "failed" ? "text-danger" : "text-muted"}`}>{STATE_TEXT[state]}</span>
         {stage && <span className="ml-auto font-mono text-muted">{formatDuration(stage.duration_ms)}</span>}
       </p>
       <p>{step.does}</p>
       {stage?.detail && (
-        <dl className="grid grid-cols-[10rem_1fr] gap-y-0.5 font-mono">
+        <dl className="grid grid-cols-[minmax(0,8rem)_1fr] gap-x-3 gap-y-0.5 font-mono text-xs">
           {Object.entries(stage.detail).map(([k, v]) => (
             <div key={k} className="contents">
               <dt className="text-muted">{k.replace(/_/g, " ")}</dt>
@@ -131,7 +137,7 @@ function Detail({
       {stage?.error && <p className="font-mono text-danger">{stage.error}</p>}
       {tab && state === "done" && (
         <button className="text-accent hover:underline" onClick={() => onOpenTab(tab)}>
-          {tab === "chunks" ? "See the chunks" : "See the parser output"}
+          {tab === "chunks" ? "See the clauses" : "See the page text"}
         </button>
       )}
     </div>
@@ -150,11 +156,12 @@ export function PipelineStepper({ v, onOpenTab }: { v: VersionDetail; onOpenTab:
 
   return (
     <div className="space-y-3" aria-label="Processing steps">
-      <ol className="flex items-start">
+      {/* Six steps do not fit a phone, so the row scrolls sideways there. */}
+      <ol className="-mx-1 flex items-start overflow-x-auto px-1 pb-1">
         {STEPS.map((s, i) => (
-          <li key={s.key} className="flex flex-1 items-start last:flex-none">
+          <li key={s.key} className="flex min-w-28 flex-1 items-start last:min-w-0 last:flex-none">
             <button
-              className={`flex w-24 flex-col items-center gap-1 rounded-ctl px-1 py-1 text-center ${open === i ? "bg-accent-soft" : "hover:bg-bg"}`}
+              className={`flex w-24 shrink-0 flex-col items-center gap-1 rounded-ctl px-1 py-1 text-center ${open === i ? "bg-accent-soft" : "hover:bg-surface-2"}`}
               onClick={() => setPicked(picked === s.key ? null : s.key)}
               aria-current={open === i ? "step" : undefined}
             >

@@ -71,7 +71,7 @@ Deploying is manual on purpose. A push never changes production. Add a required 
 3. Create a folder, for example `/opt/policydiff`, and put three files in it:
    - `docker-compose.prod.yml` (from `deploy/`)
    - `models.yaml` (from the repository root)
-   - `.env`, copied from `.env.example`. Set `POSTGRES_PASSWORD`, `SECRET_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `OPENAI_API_KEY`, and leave `COOKIE_SECURE=true`. `chmod 600 .env`.
+   - `.env`, copied from `.env.example`. Set `POSTGRES_PASSWORD`, `SECRET_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `OPENAI_API_KEY`, and leave `COOKIE_SECURE=true`. Set `ALLOW_SIGNUP=true` only if strangers may create accounts: each gets a private workspace and must add their own model keys, because the `.env` keys are used only by `ADMIN_EMAIL`'s workspace. `chmod 600 .env`.
 4. Start it once by hand: `docker compose -f docker-compose.prod.yml up -d`. Wait for `api` to show `healthy`. Test with `curl http://127.0.0.1:8080/api/health`.
 
 ### 3. HTTPS on your own subdomain (Caddy)
@@ -112,6 +112,20 @@ In the repository, Settings, Secrets and variables, Actions, add:
 Create the `production` environment under Settings, Environments. After that, Actions, deploy, Run workflow, version `0.1.0`.
 
 If the server's SSH port is closed to the internet, this workflow cannot reach it. Either allow SSH from GitHub, or skip `deploy.yml` and run `docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d` on the server yourself.
+
+## Demo policies on the server (optional)
+
+The Sample policies and Answer key pages, and the Load as documents button, read the Northwind demo corpus from a folder named `samples` next to `docker-compose.prod.yml`. Without that folder both pages are hidden, which is the default. To add it, run this on the server:
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/mukund-2114/policydiff.git /tmp/pd
+cd /tmp/pd && git sparse-checkout set evals/northwind
+cp -r evals/northwind /opt/policydiff/samples
+rm -rf /tmp/pd
+cd /opt/policydiff && docker compose -f docker-compose.prod.yml up -d
+```
+
+The folder is about 13 MB and is read-only inside the container. Sign out and in again, or reload the page, and the Reference group appears in the sidebar. Delete the folder and run `up -d` again to hide the pages.
 
 ## Backups
 

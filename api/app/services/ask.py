@@ -258,7 +258,7 @@ def ask_stream(
 ) -> Iterator[dict]:
     """Events for the page: passages first, then text pieces, then the closing summary."""
     started = time.monotonic()
-    params = get_params()
+    params = get_params(workspace_id)
     plan = plan_search(question, history, chat, params.ask_rewrites)
     passages = (
         retrieve(

@@ -68,17 +68,18 @@ def test_an_openai_compatible_server_on_a_private_address_needs_no_cloud():
 
 def test_openai_compatible_needs_an_address():
     with pytest.raises(ProviderError):
-        registry.build_chat(ChatCfg(provider="openai_compatible", model="m"))
+        registry.build_chat(ChatCfg(provider="openai_compatible", model="m"), None)
 
 
 def test_saving_an_openai_compatible_choice_without_an_address_is_refused(monkeypatch):
     from app.services import runtime
 
     monkeypatch.setattr(registry, "load_config", lambda: cfg("openai", allow_cloud=True))
-    monkeypatch.setattr(runtime, "stored_data", lambda: {})
+    monkeypatch.setattr(runtime, "stored_data", lambda ws: {})
     with pytest.raises(ProviderError):
-        registry.effective_config({"chat": {"provider": "openai_compatible", "model": "m"}})
+        registry.effective_config(None, {"chat": {"provider": "openai_compatible", "model": "m"}})
     ok = registry.effective_config(
-        {"chat": {"provider": "openai_compatible", "model": "m", "base_url": "http://h:8000/v1"}}
+        None,
+        {"chat": {"provider": "openai_compatible", "model": "m", "base_url": "http://h:8000/v1"}},
     )
     assert ok.chat.base_url == "http://h:8000/v1"

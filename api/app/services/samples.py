@@ -17,6 +17,11 @@ from app.config import get_settings
 DOC_ID = re.compile(r"^[A-Z]{3}-\d{3}$")
 FIGURE_NAME = re.compile(r"^[a-z_]+\.png$")
 
+# The quick demo: three policies about spending money that share 7 of the 25 planted conflicts, so a
+# new visitor sees findings in minutes instead of reading 15 documents (D72). The full set stays
+# available for anyone who wants the whole test.
+DEMO_SET = ("EXP-001", "PRC-001", "TRV-001")
+
 
 def root() -> Path:
     return Path(get_settings().samples_dir)
@@ -34,6 +39,7 @@ def _split(md: Path) -> tuple[dict, str]:
 def _meta(m: dict) -> dict:
     return {
         "doc_id": m["doc_id"],
+        "in_demo": m["doc_id"] in DEMO_SET,
         "title": m["title"],
         "version": str(m["version"]),
         "effective": str(m["effective"]),
@@ -95,8 +101,10 @@ def answer_key() -> dict:
     }
 
 
-def load_pdfs(db, user) -> dict:
-    """Upload the 15 built demo PDFs the way a person would, so they go through the whole pipeline.
+def load_pdfs(db, user, which: str = "demo") -> dict:
+    """Upload built demo PDFs the way a person would, so they go through the whole pipeline.
+
+    `which` is "demo" for the three policies in DEMO_SET or "full" for all 15.
 
     The title is the document code (EXP-001), because the labels and the evals name documents by
     code. Files already in the library are recognised by their hash and skipped.
@@ -108,6 +116,8 @@ def load_pdfs(db, user) -> dict:
     missing = []
     for p in sorted((root() / "policies").glob("*.md")):
         meta = _meta(_split(p)[0])
+        if which == "demo" and not meta["in_demo"]:
+            continue
         pdf = folder / f"{meta['doc_id']}.pdf"
         if not pdf.exists():
             missing.append(meta["doc_id"])

@@ -1,14 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 import { ApiError, api, type User } from "./api";
-import { Nav, BrandMark } from "./components/Nav";
+import { MotionConfig } from "motion/react";
+import { Toaster } from "sonner";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { PageTransition } from "./components/Motion";
+import { Nav } from "./components/Nav";
+import { Account } from "./pages/Account";
 import { Ask } from "./pages/Ask";
 import { Audit } from "./pages/Audit";
 import { AnswerKey } from "./pages/AnswerKey";
+import { Auth } from "./pages/Auth";
 import { Compare } from "./pages/Compare";
 import { DocumentDetail } from "./pages/DocumentDetail";
 import { Documents } from "./pages/Documents";
 import { Findings } from "./pages/Findings";
+import { Home } from "./pages/Home";
 import { Search } from "./pages/Search";
 import { Settings } from "./pages/Settings";
 import { SampleCompare } from "./pages/SampleCompare";
@@ -16,74 +22,13 @@ import { SampleViewer } from "./pages/SampleViewer";
 import { Samples } from "./pages/Samples";
 import { Status } from "./pages/Status";
 import { useRoute } from "./router";
-import { field, primary } from "./ui";
 
 const PRODUCT_NAME = "Policy Diff";
-
-function Login() {
-  const qc = useQueryClient();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const login = useMutation({
-    mutationFn: () => api.login(email, password),
-    onSuccess: (user) => qc.setQueryData(["me"], user),
-  });
-
-  return (
-    <main className="mx-auto mt-24 w-full max-w-sm px-4">
-      <div className="mb-6 flex items-center gap-3">
-        <BrandMark size={36} />
-        <div>
-          <h1 className="text-xl font-semibold leading-tight">{PRODUCT_NAME}</h1>
-          <p className="text-muted">Find conflicts between your policies.</p>
-        </div>
-      </div>
-      <form
-        className="space-y-4 rounded-ctl border border-border bg-surface p-6"
-        onSubmit={(e) => {
-          e.preventDefault();
-          login.mutate();
-        }}
-      >
-        <label className="block space-y-1">
-          <span className="text-muted">Email</span>
-          <input
-            className={field}
-            type="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        <label className="block space-y-1">
-          <span className="text-muted">Password</span>
-          <input
-            className={field}
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
-        {login.isError && (
-          <p role="alert" className="text-danger">
-            {login.error instanceof ApiError ? login.error.message : "Sign in failed."}
-          </p>
-        )}
-        <button className={`${primary} w-full`} disabled={login.isPending}>
-          Sign in
-        </button>
-      </form>
-    </main>
-  );
-}
 
 function Shell({ user }: { user: User }) {
   const qc = useQueryClient();
   const { path } = useRoute();
-  const page = path[0] ?? "documents";
+  const page = path[0] ?? "home";
   const samples = useQuery({ queryKey: ["samples"], queryFn: api.samplesAvailable });
   const logout = useMutation({
     mutationFn: api.logout,
@@ -99,7 +44,9 @@ function Shell({ user }: { user: User }) {
         showSamples={Boolean(samples.data)}
         onSignOut={() => logout.mutate()}
       />
-      <div className="min-w-0 flex-1">
+      <main className="min-w-0 flex-1">
+      <ErrorBoundary resetKey={path.join("/")}>
+      <PageTransition id={path.join("/") || "home"}>
       {page === "documents" && path[1] ? (
         <DocumentDetail id={path[1]} user={user} />
       ) : page === "samples" && path[1] ? (
@@ -124,10 +71,16 @@ function Shell({ user }: { user: User }) {
         <AnswerKey />
       ) : page === "status" ? (
         <Status />
-      ) : (
+      ) : page === "account" ? (
+        <Account user={user} />
+      ) : page === "documents" ? (
         <Documents user={user} />
+      ) : (
+        <Home user={user} />
       )}
-      </div>
+      </PageTransition>
+      </ErrorBoundary>
+      </main>
     </div>
   );
 }
@@ -142,5 +95,22 @@ export function App() {
       }),
   });
   if (me.isPending) return null;
-  return me.data ? <Shell user={me.data} /> : <Login />;
+  return (
+    <MotionConfig reducedMotion="user">
+      {/* Signing in or out fades between the sign-in screen and the app. */}
+      <PageTransition id={me.data ? "app" : "auth"}>
+        {me.data ? <Shell user={me.data} /> : <Auth productName={PRODUCT_NAME} />}
+      </PageTransition>
+      {/* Small notices in the corner after an action, such as "Finding confirmed". */}
+      <Toaster
+        position="bottom-right"
+        theme="system"
+        closeButton
+        toastOptions={{
+          className: "!rounded-card !border-border !bg-surface !text-text !shadow-md !font-sans",
+          descriptionClassName: "!text-muted",
+        }}
+      />
+    </MotionConfig>
+  );
 }

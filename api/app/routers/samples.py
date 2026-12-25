@@ -1,5 +1,7 @@
 """Demo corpus endpoints. They answer 404 when the sample folder is not mounted."""
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
@@ -24,12 +26,13 @@ def status(user: User = Depends(auth.current_user)):
 
 @router.post("/load")
 def load_documents(
+    which: Literal["demo", "full"] = "demo",
     user: User = Depends(auth.require_role("admin", "reviewer")),
     db: Session = Depends(get_db),
 ):
-    """Add the 15 demo PDFs to the library, so a new install has something to scan."""
+    """Add sample PDFs to the library: the 3-policy demo (default) or all 15."""
     _require_samples()
-    result = samples.load_pdfs(db, user)
+    result = samples.load_pdfs(db, user, which)
     if result["added"] + result["already_there"] == 0:
         raise HTTPException(status_code=404, detail="The sample PDFs are not in the sample folder")
     return result

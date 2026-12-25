@@ -61,9 +61,11 @@ def _out(hits: list[dict]) -> list[HitOut]:
     ]
 
 
-def _rerank(source_text: str, hits: list[dict], params: PipelineParams) -> list[dict]:
+def _rerank(
+    ws: uuid.UUID, source_text: str, hits: list[dict], params: PipelineParams
+) -> list[dict]:
     try:
-        return apply_funnel(source_text, hits, get_reranker(), **params.funnel())
+        return apply_funnel(source_text, hits, get_reranker(ws), **params.funnel())
     except ProviderError as e:
         raise HTTPException(status_code=502, detail=str(e)) from e
 
@@ -76,14 +78,14 @@ def search(
 ):
     """Search the current versions with any text. Embeds the text, so it makes one provider call."""
     try:
-        vector = get_embedder().embed([body.query])[0]
+        vector = get_embedder(user.workspace_id).embed([body.query])[0]
     except ProviderError as e:
         raise HTTPException(status_code=502, detail=str(e)) from e
-    params = get_params()
+    params = get_params(user.workspace_id)
     hits = hybrid_search(
         db, user.workspace_id, body.query, vector, body.exclude_version_id, params=params
     )
-    return _out(_rerank(body.query, hits, params))
+    return _out(_rerank(user.workspace_id, body.query, hits, params))
 
 
 @router.get("/chunks/{chunk_id}/related", response_model=list[HitOut])
@@ -104,8 +106,8 @@ def related(
     if chunk.embedding is None:
         raise HTTPException(status_code=409, detail="This chunk has no vector yet")
     text = embedding_input(chunk.context_header, chunk.text, chunk.summary)
-    params = get_params()
+    params = get_params(user.workspace_id)
     hits = hybrid_search(
         db, user.workspace_id, text, chunk.embedding, chunk.version_id, params=params
     )
-    return _out(_rerank(text, hits, params))
+    return _out(_rerank(user.workspace_id, text, hits, params))

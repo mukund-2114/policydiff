@@ -5,6 +5,7 @@ only learns whether a key is set and where it comes from. The audit log records 
 changed, never their values.
 """
 
+import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -13,7 +14,6 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app import auth
-from app.config import get_settings
 from app.db.session import get_db
 from app.models import Chunk, DocumentVersion, Settings, User
 from app.providers import registry
@@ -91,13 +91,14 @@ def _row(db: Session, user: User) -> Settings:
     return row
 
 
-def _stale_chunks(db: Session, model: str) -> int:
-    """Chunks of searchable versions whose vector came from a different model."""
+def _stale_chunks(db: Session, ws: uuid.UUID, model: str) -> int:
+    """Chunks of this workspace's searchable versions whose vector came from a different model."""
     return (
         db.scalar(
             select(func.count(Chunk.id))
             .join(DocumentVersion, DocumentVersion.id == Chunk.version_id)
             .where(
+                DocumentVersion.workspace_id == ws,
                 DocumentVersion.status.in_(["ready", "superseded"]),
                 Chunk.embedding_model.is_distinct_from(model),
             )
@@ -106,8 +107,8 @@ def _stale_chunks(db: Session, model: str) -> int:
     )
 
 
-def _out(db: Session) -> SettingsOut:
-    cfg = registry.effective_config()
+def _out(db: Session, ws: uuid.UUID) -> SettingsOut:
+    cfg = registry.effective_config(ws)
     return SettingsOut(
         chat=ModelPick(
             provider=cfg.chat.provider, model=cfg.chat.model, base_url=cfg.chat.base_url
@@ -118,16 +119,16 @@ def _out(db: Session) -> SettingsOut:
             base_url=(cfg.vision or cfg.chat).base_url,
         ),
         rerank=RerankPick(provider=cfg.rerank.provider, model=cfg.rerank.model),
-        pipeline=params.describe(params.get_params()),
+        pipeline=params.describe(params.get_params(ws)),
         embed={
             "provider": cfg.embed.provider,
             "model": cfg.embed.model,
             "dims": cfg.embed.dims,
             "base_url": cfg.embed.base_url,
         },
-        embed_stale=_stale_chunks(db, cfg.embed.model),
+        embed_stale=_stale_chunks(db, ws, cfg.embed.model),
         keys={
-            p: KeyState(set=runtime.key_source(p) is not None, source=runtime.key_source(p))
+            p: KeyState(set=(src := runtime.key_source(p, ws)) is not None, source=src)
             for p in runtime.ENV_KEYS
         },
         allow_cloud=cfg.egress.allow_cloud,
@@ -144,8 +145,10 @@ def _needed_keys(data: dict) -> set[str]:
 
 
 @router.get("/settings", response_model=SettingsOut)
-def get_settings_page(_: User = Depends(auth.require_role("admin")), db: Session = Depends(get_db)):
-    return _out(db)
+def get_settings_page(
+    user: User = Depends(auth.require_role("admin")), db: Session = Depends(get_db)
+):
+    return _out(db, user.workspace_id)
 
 
 @router.put("/settings", response_model=SettingsOut)
@@ -167,7 +170,8 @@ def put_settings(
     # Built after every choice is in `data`, so the egress check and the embedding probe below
     # test what is about to be saved and not what was saved before.
     try:
-        cfg = registry.effective_config(data)  # refuses a choice the egress rule does not allow
+        # Refuses a choice the egress rule does not allow.
+        cfg = registry.effective_config(user.workspace_id, data)
     except ProviderError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
 
@@ -181,14 +185,13 @@ def put_settings(
             raise HTTPException(status_code=400, detail=message)
         stored[provider] = secrets.encrypt(key.strip())
 
-    have = {
-        p for p in runtime.ENV_KEYS if p in stored or getattr(get_settings(), runtime.ENV_KEYS[p])
-    }
+    have = {p for p in runtime.ENV_KEYS if p in stored or runtime.env_key(p, user.workspace_id)}
     for provider in sorted(_needed_keys(data) - have):
         raise HTTPException(status_code=400, detail=f"Add a {provider} key before choosing it.")
 
     if body.embed is not None:
-        _probe_embedder(cfg)  # one tiny call, so a model that cannot give 1536 numbers is refused
+        # One tiny call, so a model that cannot give 1536 numbers is refused.
+        _probe_embedder(cfg, user.workspace_id)
 
     row.data, row.secrets, row.updated_by = data, stored, user.id
     auth.audit(
@@ -206,13 +209,13 @@ def put_settings(
         ),
     )
     db.commit()
-    return _out(db)
+    return _out(db, user.workspace_id)
 
 
-def _probe_embedder(cfg) -> None:
+def _probe_embedder(cfg, ws: uuid.UUID) -> None:
     """Embed one word with the chosen model and check the vector has the size the database holds."""
     try:
-        vector = registry.get_embedder(cfg).embed(["test"])[0]
+        vector = registry.get_embedder(ws, cfg).embed(["test"])[0]
     except Exception as e:  # noqa: BLE001 - any provider failure means the choice cannot be used
         raise HTTPException(
             status_code=400, detail=f"The embedding model did not answer: {str(e)[:200]}"
@@ -232,7 +235,7 @@ def models(
     provider: Literal["openai", "openai_compatible", "anthropic", "bedrock", "ollama"],
     job: Literal["chat", "vision", "embed"] = "chat",
     base_url: str | None = None,
-    _: User = Depends(auth.require_role("admin")),
+    user: User = Depends(auth.require_role("admin")),
 ):
     """The models a provider offers for a job, for the dropdowns. Empty, with a reason, if none."""
     egress = registry.load_config().egress
@@ -240,9 +243,10 @@ def models(
         provider in registry.CLOUD_PROVIDERS or not registry._is_private(base_url)
     ):
         return {"models": [], "message": "Cloud providers are switched off by egress.allow_cloud."}
-    key = runtime.secret(provider) if provider in runtime.ENV_KEYS else ""
+    ws = user.workspace_id
+    key = runtime.secret(provider, ws) if provider in runtime.ENV_KEYS else ""
     if provider == "openai_compatible":
-        key = runtime.secret("openai")
+        key = runtime.secret("openai", ws)
     found, message = list_models(provider, job, key, base_url)
     return {"models": found, "message": message}
 
@@ -274,7 +278,7 @@ def reindex(
         raise HTTPException(status_code=503, detail="Could not queue the jobs.") from None
     auth.audit(db, user, user.workspace_id, "reindex_start", versions=len(versions))
     db.commit()
-    return _out(db)
+    return _out(db, user.workspace_id)
 
 
 @router.post("/settings/pipeline/reset", response_model=SettingsOut)
@@ -289,12 +293,12 @@ def reset_pipeline(
     row.data, row.updated_by = data, user.id
     auth.audit(db, user, user.workspace_id, "settings_reset", changed=["pipeline"])
     db.commit()
-    return _out(db)
+    return _out(db, user.workspace_id)
 
 
 @router.post("/settings/test-key")
-def test_key(body: TestKeyIn, _: User = Depends(auth.require_role("admin"))):
-    key = (body.key or "").strip() or runtime.secret(body.provider)
+def test_key(body: TestKeyIn, user: User = Depends(auth.require_role("admin"))):
+    key = (body.key or "").strip() or runtime.secret(body.provider, user.workspace_id)
     if not key:
         return {"ok": False, "message": f"No {body.provider} key is set."}
     ok, message = check_key(body.provider, key)
@@ -308,22 +312,23 @@ def preview(
     db: Session = Depends(get_db),
 ):
     """Run 20 random chunks through the funnel and the judge with these choices. Saves nothing."""
-    data = runtime.stored_data()
+    ws = user.workspace_id
+    data = runtime.stored_data(ws)
     for name in ("chat", "vision", "rerank"):
         if (pick := getattr(body, name)) is not None:
             data[name] = pick.model_dump()
     try:
         if body.pipeline is not None:
             data["pipeline"] = params.clean(body.pipeline, strict=True)
-        cfg = registry.effective_config(data)
+        cfg = registry.effective_config(ws, data)
         result = run_preview(
             db,
-            user.workspace_id,
-            registry.get_chat(cfg),
-            registry.get_reranker(cfg),
-            params.get_params(data),
-            registry.get_embedder(),
-            registry.get_chat(cfg, fast=True),
+            ws,
+            registry.get_chat(ws, cfg),
+            registry.get_reranker(ws, cfg),
+            params.get_params(ws, data),
+            registry.get_embedder(ws),
+            registry.get_chat(ws, cfg, fast=True),
         )
     except (ProviderError, ValueError) as e:
         raise HTTPException(status_code=400, detail=str(e)) from None

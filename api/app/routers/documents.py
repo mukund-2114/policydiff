@@ -47,6 +47,7 @@ class VersionOut(BaseModel):
     failed_stage: str | None
     created_at: datetime
     pages: int | None
+    source_uri: str | None  # s3://bucket/key when imported from the customer's bucket
 
 
 class StageOut(BaseModel):
@@ -106,6 +107,7 @@ def _version_out(v: DocumentVersion, d: Document, c: Collection, pages: dict) ->
         failed_stage=v.failed_stage,
         created_at=v.created_at,
         pages=pages.get(v.id),
+        source_uri=v.source_uri,
     )
 
 

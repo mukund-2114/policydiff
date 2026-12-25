@@ -1,4 +1,4 @@
-export type User = { id: string; email: string; role: string };
+export type User = { id: string; email: string; name: string; role: string; workspace?: string };
 
 export type Health = {
   status: "ok" | "degraded" | "down";
@@ -114,6 +114,7 @@ export type SamplePolicy = {
   effective: string;
   owner: string;
   collection: string;
+  in_demo: boolean; // one of the three policies the quick demo loads
 };
 export type SamplePolicyFull = SamplePolicy & { markdown: string };
 
@@ -245,6 +246,21 @@ export const api = {
   login: (email: string, password: string) =>
     request<User>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
   logout: () => request<void>("/auth/logout", { method: "POST" }),
+  authOptions: () => request<{ signup: boolean }>("/auth/options"),
+  signup: (email: string, password: string, name: string, organization: string) =>
+    request<User>("/auth/signup", {
+      method: "POST",
+      body: JSON.stringify({ email, password, name, organization }),
+    }),
+  updateProfile: (name: string) =>
+    request<User>("/auth/me", { method: "PATCH", body: JSON.stringify({ name }) }),
+  changePassword: (current_password: string, new_password: string) =>
+    request<void>("/auth/password", {
+      method: "POST",
+      body: JSON.stringify({ current_password, new_password }),
+    }),
+  renameWorkspace: (name: string) =>
+    request<User>("/auth/workspace", { method: "PATCH", body: JSON.stringify({ name }) }),
   health: () => request<Health>("/health"),
 
   documents: () => request<Version[]>("/documents"),
@@ -286,8 +302,8 @@ export const api = {
 
   samplesAvailable: () =>
     request<{ available: boolean }>("/samples/northwind").then((r) => r.available, () => false),
-  loadSamples: () =>
-    request<{ added: number; already_there: number; missing: string[] }>("/samples/northwind/load", {
+  loadSamples: (which: "demo" | "full" = "demo") =>
+    request<{ added: number; already_there: number; missing: string[] }>(`/samples/northwind/load?which=${which}`, {
       method: "POST",
     }),
   samplePolicies: () => request<SamplePolicy[]>("/samples/northwind/policies"),

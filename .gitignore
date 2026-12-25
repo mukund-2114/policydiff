@@ -12,3 +12,4 @@ build/
 !evals/northwind/build/
 evals/northwind/build/*
 !evals/northwind/build/pdf/
+*.tsbuildinfo

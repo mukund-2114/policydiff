@@ -57,9 +57,9 @@ def ask_question(body: AskIn, user: User = Depends(auth.current_user)):
                     question,
                     history,
                     body.as_of,
-                    get_chat(fast=True),
-                    get_embedder(),
-                    get_reranker(),
+                    get_chat(workspace_id, fast=True),
+                    get_embedder(workspace_id),
+                    get_reranker(workspace_id),
                 ):
                     tokens = event.get("tokens", tokens)
                     yield _sse(event)

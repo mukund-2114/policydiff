@@ -69,6 +69,7 @@ class User(Base):
     id: Mapped[uuid.UUID] = _pk()
     workspace_id: Mapped[uuid.UUID] = _ws()
     email: Mapped[str] = mapped_column(String(320), unique=True)
+    name: Mapped[str | None] = mapped_column(String(200))  # shown in the sidebar; migration 0009
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(20), default="viewer")  # admin, reviewer, viewer
 
@@ -106,6 +107,9 @@ class DocumentVersion(Base):
     parsed_json_path: Mapped[str | None] = mapped_column(
         Text
     )  # raw parser output, saved so we can re-chunk without re-parsing
+    # Set when the file was imported from the customer's bucket (s3://bucket/key and its ETag).
+    source_uri: Mapped[str | None] = mapped_column(Text, index=True)
+    source_etag: Mapped[str | None] = mapped_column(String(128))
     created_at: Mapped[datetime] = _now()
 
 
